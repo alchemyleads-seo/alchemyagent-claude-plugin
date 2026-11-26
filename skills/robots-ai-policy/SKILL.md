@@ -15,7 +15,7 @@ description: Write a robots.txt AI-crawler policy (search, user-fetch and traini
 Most businesses that want AI visibility **allow search and user-fetch bots** and decide training separately.
 
 ## Steps
-1. Run `ai_crawler_check` to see the current rules, firewall behavior and any existing Content-Signal/Content-Usage lines. Run `wayback_history` (robots) to see when blocks started.
+1. Run `ai_crawler_check` to see the current rules, firewall behavior and any existing Content-Signal/Content-Usage lines.
 2. Ask the owner one question: allow AI training, yes or no? Default to their current setting.
 3. Write the full robots.txt, keeping existing rules for other bots. Example for "visible in AI answers, no training":
 

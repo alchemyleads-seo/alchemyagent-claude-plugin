@@ -14,10 +14,9 @@ Use the `ai_search_audit` prompt from the AlchemyAgent server, or call the tools
 |---|---|---|
 | Access | Can AI crawlers reach the site? | `ai_crawler_check` |
 | Readability | Can they read it without JavaScript? | `ai_render_check` (homepage + one money page), `agent_readiness`, `schema_check` |
-| Identity | Do knowledge sources know who the brand is? | `entity_check`, `wikipedia_presence`, `osm_listing` (local businesses) |
-| Authority | Is it cited and trusted? | `authority_check`, `news_mentions`, `community_mentions`, `research_citations` (technical brands) |
-| Training data | Is it in the open web corpus? | `common_crawl_check`, `wayback_history` |
-| Demand | Are people already asking AI about it? | `gsc_ai_queries` (if Search Console is connected) |
+| Identity | Do knowledge sources know who the brand is? | `entity_check`, `wikipedia_presence` |
+| Authority | Is it cited and trusted? | `authority_check` |
+| Demand | Are people already asking AI about it? | `gsc_query_classifier` (paste the Queries.csv export from Search Console) |
 | Speed | Is it fast enough to be fetched and quoted? | `pagespeed_check`, `cwv_trend` |
 
 ## 2. Prioritize
