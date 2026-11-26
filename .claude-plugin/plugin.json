@@ -1,6 +1,6 @@
 {
   "name": "alchemyagent",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "AI search toolkit for Claude Code: AI crawler access, what AI sees on a page, llms.txt and agent readiness, brand presence (Wikidata, Wikipedia, news, research, communities), speed, schema, Bing, Brave and your own Search Console. Plus skills for audits, llms.txt and robots.txt AI policy.",
   "author": {
     "name": "AlchemyLeads",
@@ -49,10 +49,11 @@
       "required": false,
       "default": ""
     },
-    "google_service_account_file": {
-      "type": "file",
-      "title": "Google service account key file (Search Console, alternative)",
-      "description": "Optional alternative to signing in: a service account JSON key whose email is a user on your Search Console property.",
+    "google_service_account_key": {
+      "type": "string",
+      "title": "Google service account key (Search Console, alternative)",
+      "description": "Optional alternative to signing in: paste the full JSON key of a service account whose email is a user on your Search Console property. Only sent to Google, as a signed request.",
+      "sensitive": true,
       "required": false,
       "default": ""
     },

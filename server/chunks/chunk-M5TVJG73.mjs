@@ -781,7 +781,7 @@ var GSC_SETUP_HELP = [
   "**B. Service account**",
   "1. Create a service account in the same project, download its JSON key.",
   "2. In Search Console > Settings > Users and permissions, add the service account's email (Restricted is enough). For GA4: Admin > Property access management > add the same email as Viewer.",
-  "3. Choose the JSON file in AlchemyAgent's settings as the service account key."
+  "3. Open the JSON key in a text editor, copy all of it and paste it into AlchemyAgent's settings in Claude as the service account key."
 ].join("\n");
 var cached = null;
 var b64url = (b) => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -792,14 +792,14 @@ async function loadSaved() {
     return null;
   }
 }
-async function serviceAccountToken(file, f) {
+async function serviceAccountToken(keyJson, f) {
   let sa;
   try {
-    sa = JSON.parse(await readFile(file, "utf8"));
+    sa = JSON.parse(keyJson);
   } catch {
-    throw new Error(`Couldn't read the service account key file (${file}).`);
+    throw new Error("The service account key in AlchemyAgent's settings isn't valid JSON. Paste the whole JSON key Google gave you.");
   }
-  if (!sa.client_email || !sa.private_key) throw new Error("That file isn't a Google service account key (no client_email/private_key).");
+  if (!sa.client_email || !sa.private_key) throw new Error("The service account key in AlchemyAgent's settings isn't a Google service account key (no client_email/private_key).");
   const now = Math.floor(Date.now() / 1e3);
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = b64url(JSON.stringify({ iss: sa.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 }));
@@ -811,10 +811,10 @@ async function serviceAccountToken(file, f) {
 }
 async function accessToken(creds, f = fetch) {
   if (creds.getToken) return creds.getToken();
-  const key = creds.serviceAccountFile ?? creds.clientId ?? "";
+  const key = creds.serviceAccountKey ?? creds.clientId ?? "";
   if (cached && cached.key === key && cached.exp > Date.now()) return cached.token;
-  if (creds.serviceAccountFile) {
-    const t = await serviceAccountToken(creds.serviceAccountFile, f);
+  if (creds.serviceAccountKey) {
+    const t = await serviceAccountToken(creds.serviceAccountKey, f);
     cached = { ...t, key };
     return t.token;
   }
@@ -904,12 +904,12 @@ async function startConnect(creds, f = fetch, open = openBrowser) {
   return { url, alreadyPending: false };
 }
 async function hasScope(creds, scope) {
-  if (creds.serviceAccountFile || creds.getToken) return true;
+  if (creds.serviceAccountKey || creds.getToken) return true;
   const saved = await loadSaved();
   return !!saved && saved.client_id === creds.clientId && saved.scope.split(" ").includes(scope);
 }
 async function connectionStatus(creds) {
-  if (creds.serviceAccountFile) return `Using the service account key at ${creds.serviceAccountFile}.`;
+  if (creds.serviceAccountKey) return "Using the service account key from AlchemyAgent's settings.";
   if (!creds.clientId) return "Not set up.";
   const saved = await loadSaved();
   return saved && saved.client_id === creds.clientId ? `Connected (signed in ${saved.saved_at.slice(0, 10)}; token stored at ${TOKEN_FILE}).` : pending ? "Sign-in started; waiting for you to approve in the browser." : "Not connected yet.";
@@ -978,7 +978,7 @@ function rowsMarkdown(siteUrl, range, dims, rows, prev, limit) {
 // src/cflogs.ts
 var cflogs_exports = {};
 __export(cflogs_exports, {
-  CF_TOKEN_HELP: () => CF_TOKEN_HELP,
+  CLOUDFLARE_SETUP_HELP: () => CLOUDFLARE_SETUP_HELP,
   CfError: () => CfError,
   findZone: () => findZone,
   hostOf: () => hostOf,
@@ -987,7 +987,7 @@ __export(cflogs_exports, {
   matchBot: () => matchBot
 });
 var API2 = "https://api.cloudflare.com/client/v4";
-var CF_TOKEN_HELP = "Log file analysis needs your own Cloudflare API token, and the site's DNS must be proxied through Cloudflare. In Cloudflare: My Profile > API Tokens > Create Token > Custom token, with permissions Zone > Analytics > Read and Zone > Zone > Read (add Account > Account Analytics > Read to include Cloudflare Web Analytics visits). Then paste it into AlchemyAgent's settings in Claude (Settings > Extensions > AlchemyAgent > Configure). The token stays on your computer and is only sent to Cloudflare.";
+var CLOUDFLARE_SETUP_HELP = "Log file analysis needs your own Cloudflare API token, and the site's DNS must be proxied through Cloudflare. In Cloudflare: My Profile > API Tokens > Create Token > Custom token, with permissions Zone > Analytics > Read and Zone > Zone > Read (add Account > Account Analytics > Read to include Cloudflare Web Analytics visits). Then paste it into AlchemyAgent's settings in Claude (Settings > Extensions > AlchemyAgent > Configure). The token stays on your computer and is only sent to Cloudflare.";
 var CfError = class extends Error {
 };
 async function cf(f, token, path, init = {}) {
@@ -1002,7 +1002,7 @@ async function cf(f, token, path, init = {}) {
     clearTimeout(t);
   }
   const body = await res.json().catch(() => null);
-  if (res.status === 401 || res.status === 403) throw new CfError(`Cloudflare rejected the API token (HTTP ${res.status}). ${CF_TOKEN_HELP}`);
+  if (res.status === 401 || res.status === 403) throw new CfError(`Cloudflare rejected the API token (HTTP ${res.status}). ${CLOUDFLARE_SETUP_HELP}`);
   if (!res.ok || !body) throw new CfError(`Cloudflare API returned HTTP ${res.status}.`);
   return body;
 }
@@ -1713,7 +1713,7 @@ function connState(o, tokenFile) {
   return {
     gscOAuth: !!(o.gsc?.clientId && o.gsc?.clientSecret),
     gscSignedIn: existsSync2(tokenFile),
-    gscServiceAccount: !!o.gsc?.serviceAccountFile,
+    gscServiceAccount: !!o.gsc?.serviceAccountKey,
     bing: !!o.bingKey,
     cloudflare: !!o.cloudflareToken,
     brave: !!o.braveKey,
@@ -1815,7 +1815,7 @@ var ADMIN = "https://analyticsadmin.googleapis.com/v1beta";
 var AI_SOURCE = /chatgpt|openai|perplexity|claude\.ai|anthropic|gemini\.google|bard\.google|copilot|bing\.com\/chat|(^|[./])you\.com|phind|meta\.ai|deepseek|grok|(^|[./])x\.ai\b|mistral|poe\.com|kagi|chat\.qwen|doubao|kimi\.|manus\.im/i;
 var GA4_HELP = "GA4 uses the same Google sign-in as Search Console. In your Google Cloud project, enable the Google Analytics Data API and the Google Analytics Admin API, then ask Claude to connect Google (gsc_connect) so the sign-in includes Analytics. With a service account instead, add its email as a Viewer in GA4 (Admin > Property access management).";
 async function call(creds, f, url, body) {
-  if (creds.clientId && !creds.serviceAccountFile && !await hasScope(creds, GA4_SCOPE))
+  if (creds.clientId && !creds.serviceAccountKey && !await hasScope(creds, GA4_SCOPE))
     throw new Error("Your Google sign-in only covers Search Console. Run gsc_connect once more and approve Analytics (read-only) too. " + GA4_HELP);
   const token = await accessToken(creds, f);
   const r = await f(url, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : void 0 });
@@ -1915,8 +1915,8 @@ function propertiesMarkdown(props) {
 // src/bing.ts
 var bing_exports = {};
 __export(bing_exports, {
-  BING_KEY_HELP: () => BING_KEY_HELP,
-  BING_KEY_STEPS: () => BING_KEY_STEPS,
+  BING_SETUP_HELP: () => BING_SETUP_HELP,
+  BING_SETUP_STEPS: () => BING_SETUP_STEPS,
   BingError: () => BingError,
   bingDate: () => bingDate,
   bingMarkdown: () => bingMarkdown,
@@ -1927,8 +1927,8 @@ __export(bing_exports, {
   sitesMarkdown: () => sitesMarkdown
 });
 var BASE = "https://ssl.bing.com/webmaster/api.svc/json/";
-var BING_KEY_STEPS = "In Bing Webmaster Tools (https://www.bing.com/webmasters), open Settings (the gear) > API access > API key and generate a key.";
-var BING_KEY_HELP = "Bing Webmaster Tools needs your own API key. In Bing Webmaster Tools (https://www.bing.com/webmasters), open Settings (the gear) > API access > API key, generate a key, then paste it into AlchemyAgent's settings in Claude (Settings > Extensions > AlchemyAgent > Configure). The key stays on your computer and is only sent to Bing.";
+var BING_SETUP_STEPS = "In Bing Webmaster Tools (https://www.bing.com/webmasters), open Settings (the gear) > API access > API key and generate a key.";
+var BING_SETUP_HELP = "Bing Webmaster Tools needs your own API key. In Bing Webmaster Tools (https://www.bing.com/webmasters), open Settings (the gear) > API access > API key, generate a key, then paste it into AlchemyAgent's settings in Claude (Settings > Extensions > AlchemyAgent > Configure). The key stays on your computer and is only sent to Bing.";
 var BingError = class extends Error {
 };
 var isThrottle = (e) => /Throttle/i.test(String(e?.message ?? e));
@@ -1957,7 +1957,7 @@ async function callOnce(f, key, method, params) {
   const body = await res.json().catch(() => null);
   if (!res.ok || !body || body.ErrorCode) {
     const msg = body?.Message ? String(body.Message) : `HTTP ${res.status}`;
-    if (res.status === 401 || /api ?key|unauthori[sz]ed|InvalidApiKey/i.test(msg)) throw new BingError(`Bing rejected the API key (${msg}). ${BING_KEY_HELP}`);
+    if (res.status === 401 || /api ?key|unauthori[sz]ed|InvalidApiKey/i.test(msg)) throw new BingError(`Bing rejected the API key (${msg}). ${BING_SETUP_HELP}`);
     if (/Throttle/i.test(msg)) throw new BingError(`Bing is rate-limiting requests right now (Throttle). Try again in a few minutes.`);
     throw new BingError(`Bing Webmaster API ${method} failed: ${msg}`);
   }
@@ -1982,10 +1982,15 @@ function matchSite(sites, input) {
   const want = host2(input);
   return sites.find((s) => s.url.replace(/\/$/, "") === input.replace(/\/$/, "")) ?? sites.find((s) => host2(s.url) === want) ?? null;
 }
-function aggregate(rows) {
+function aggregate(rows, days = 90) {
   const by = /* @__PURE__ */ new Map();
   const dates = [];
+  const all = (rows ?? []).map((r) => bingDate(r.Date)).filter(Boolean).sort();
+  const last = all[all.length - 1];
+  const cutoff = last ? new Date(Date.parse(last) - days * 864e5).toISOString().slice(0, 10) : "";
   for (const r of rows ?? []) {
+    const rd = bingDate(r.Date);
+    if (cutoff && rd && rd <= cutoff) continue;
     const k = String(r.Query ?? "");
     if (!k) continue;
     const a = by.get(k) ?? { clicks: 0, impressions: 0, posSum: 0, posW: 0 };
@@ -2070,7 +2075,7 @@ function bingMarkdown(r, limit = 15) {
     );
   }
   const table = (title, agg, label) => {
-    L.push(`### ${title}`, agg.from ? `${agg.from} to ${agg.to}, ${n4(agg.rows.length)} ${label.toLowerCase()}s` : "", "");
+    L.push(`### ${title}`, agg.from ? `${agg.from} to ${agg.to}, ${n4(agg.rows.length)} ${label.toLowerCase() === "query" ? "queries" : label.toLowerCase() + "s"}` : "", "");
     if (!agg.rows.length) {
       L.push("No data yet. New sites can take a few days to show data.", "");
       return;
@@ -2122,7 +2127,7 @@ export {
   searchAnalytics,
   rowsMarkdown,
   gsc_exports,
-  CF_TOKEN_HELP,
+  CLOUDFLARE_SETUP_HELP,
   logReport,
   logMarkdown,
   cflogs_exports,
@@ -2145,7 +2150,7 @@ export {
   ga4Markdown,
   propertiesMarkdown,
   ga4_exports,
-  BING_KEY_HELP,
+  BING_SETUP_HELP,
   listSites2,
   matchSite,
   bingReport,

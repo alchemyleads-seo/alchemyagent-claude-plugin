@@ -1,9 +1,9 @@
 // AlchemyAgent for Claude. (c) AlchemyLeads. https://alchemyagent.ai
 import {
   ACCOUNT_NEEDED,
-  BING_KEY_HELP,
+  BING_SETUP_HELP,
   BOTS,
-  CF_TOKEN_HELP,
+  CLOUDFLARE_SETUP_HELP,
   GA4_SCOPE,
   TOKEN_FILE,
   bingMarkdown,
@@ -45,7 +45,7 @@ import {
   searchAnalytics,
   sitesMarkdown,
   startConnect
-} from "./chunks/chunk-AX4KF6ZD.mjs";
+} from "./chunks/chunk-M5TVJG73.mjs";
 import {
   JSONRPCMessageSchema,
   McpServer
@@ -597,8 +597,19 @@ function normalizeUrl(input) {
   const s = input.trim();
   const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
   if (!/^https?:$/.test(u.protocol)) throw new Error("Only http(s) URLs can be checked.");
-  if (/^(localhost|127\.|10\.|192\.168\.|\[?::1)/.test(u.hostname)) throw new Error("PageSpeed can only test public URLs.");
+  if (isPrivateHost(u.hostname)) throw new Error(`${u.hostname} is a private or local address. AlchemyAgent only checks public websites.`);
   return u.toString();
+}
+function isPrivateHost(hostname) {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!h || h === "localhost" || /\.(localhost|local|internal|lan|home|arpa|test|invalid)$/.test(h)) return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || a >= 224 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 198 && (b === 18 || b === 19);
+  }
+  if (h.includes(":")) return h === "::" || h === "::1" || /^(fc|fd|fe[89ab])/.test(h) || /^::ffff:/.test(h);
+  return !h.includes(".");
 }
 var CACHE_TTL_MS = 30 * 60 * 1e3;
 var cache = /* @__PURE__ */ new Map();
@@ -745,8 +756,8 @@ var RULES = {
 };
 var ALIASES = { BlogPosting: "Article", NewsArticle: "Article", TechArticle: "Article", Corporation: "Organization", ProfessionalService: "LocalBusiness", AboutPage: "WebPage", ContactPage: "WebPage", CollectionPage: "WebPage", FAQPage: "FAQPage", MobileApplication: "SoftwareApplication", WebApplication: "SoftwareApplication" };
 var LOCAL_SUBTYPES = /^(?:\w+Store|Restaurant|Dentist|Physician|LegalService|Attorney|AutoRepair|HomeAndConstructionBusiness|HealthAndBeautyBusiness|FinancialService|RealEstateAgent|MedicalBusiness|FoodEstablishment|LodgingBusiness|Hotel|EntertainmentBusiness|SportsActivityLocation|AutomotiveBusiness|EmergencyService|GovernmentOffice|ProfessionalService|LocalBusiness)$/;
-var URL_KEYS = /* @__PURE__ */ new Set(["url", "logo", "image", "sameAs", "thumbnailUrl", "contentUrl", "embedUrl", "item", "@id"]);
-var DATE_KEYS = /* @__PURE__ */ new Set(["datePublished", "dateModified", "startDate", "endDate", "uploadDate", "datePosted", "validThrough", "priceValidUntil"]);
+var URL_FIELDS = /* @__PURE__ */ new Set(["url", "logo", "image", "sameAs", "thumbnailUrl", "contentUrl", "embedUrl", "item", "@id"]);
+var DATE_FIELDS = /* @__PURE__ */ new Set(["datePublished", "dateModified", "startDate", "endDate", "uploadDate", "datePosted", "validThrough", "priceValidUntil"]);
 var ISO = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 var types = (n) => (Array.isArray(n["@type"]) ? n["@type"] : n["@type"] ? [n["@type"]] : []).map(String);
 var ruleFor = (t) => {
@@ -817,9 +828,9 @@ function checkJsonLd(blocks) {
     for (const [k, v] of Object.entries(n)) {
       const vals = Array.isArray(v) ? v : [v];
       for (const x of vals) {
-        if (URL_KEYS.has(k) && typeof x === "string" && x && !/^(https?:)?\/\//i.test(x) && !(k === "@id" && x.startsWith("#")) && !x.startsWith("data:"))
+        if (URL_FIELDS.has(k) && typeof x === "string" && x && !/^(https?:)?\/\//i.test(x) && !(k === "@id" && x.startsWith("#")) && !x.startsWith("data:"))
           issues.push({ level: "warning", where: `${path}.${k}`, message: `Relative URL "${x.slice(0, 80)}". Use an absolute URL.` });
-        if (DATE_KEYS.has(k) && typeof x === "string" && !ISO.test(x.trim()))
+        if (DATE_FIELDS.has(k) && typeof x === "string" && !ISO.test(x.trim()))
           issues.push({ level: "error", where: `${path}.${k}`, message: `"${x}" isn't an ISO 8601 date (use 2026-10-15 or 2026-10-15T09:00:00-07:00).` });
         if (typeof x === "string" && x.trim() === "" && !k.startsWith("@")) issues.push({ level: "warning", where: `${path}.${k}`, message: "Empty value." });
       }
@@ -1005,7 +1016,7 @@ function classifyMarkdown(c, maxPerBucket = 8) {
     out.push("", `### ${b} (top ${Math.min(maxPerBucket, rs.length)} by impressions)`);
     if (what[b]) out.push(what[b]);
     if (b === "Candidate") out.push("Long or first-person queries the rules can't settle on their own. Judge each one: a full-sentence question or request typed the way someone talks to ChatGPT or Google AI Mode counts as Conversational; a long keyword string doesn't.");
-    for (const r of rs.slice(0, maxPerBucket)) out.push(`- "${r.query}" (${r.impressions.toLocaleString()} impressions, ${r.clicks} clicks, position ${r.position.toFixed(1)})`);
+    for (const r of rs.slice(0, maxPerBucket)) out.push(`- "${r.query}" (${r.impressions.toLocaleString()} impressions, ${r.clicks} clicks${r.position > 0 ? `, position ${r.position.toFixed(1)}` : ""})`);
   }
   out.push("", "Queries with impressions but no page that answers them are the content gaps worth writing for.", "AlchemyAgent Pro runs this every quarter with a model pass and turns it into page briefs: https://alchemyagent.ai");
   return out.join("\n");
@@ -1027,7 +1038,10 @@ function entityMarkdown(r, siteSameAs) {
   for (const e of r.entities.slice(0, 2)) {
     out.push("", `### ${e.label} (${e.id})`, e.description ? `"${e.description}"` : "_No English description._", `Wikidata: ${e.url}${e.wikipedia ? ` \xB7 Wikipedia: ${e.wikipedia}` : " \xB7 No English Wikipedia article"} \xB7 ${e.sitelinks} sitelinks`);
     if (e.aliases.length) out.push(`Also known as: ${e.aliases.join(", ")}`);
-    for (const fct of e.facts) out.push(`- ${fct.label}: ${fct.values.join(", ")}`);
+    for (const fct of e.facts) {
+      const vals = fct.values.filter((v) => !/^Q\d+$/.test(v));
+      if (vals.length) out.push(`- ${fct.label}: ${vals.join(", ")}`);
+    }
     const gaps = [];
     const has = (p) => e.facts.some((x) => x.prop === p);
     if (!e.description) gaps.push("add a short English description");
@@ -1692,7 +1706,7 @@ function communityMarkdown(r, limit = 10) {
 
 // src/brave.ts
 var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
-var BRAVE_KEY_HELP = "Brave Search rankings need your own Brave Search API key. Sign up at https://api-dashboard.search.brave.com (the free plan covers a few thousand queries a month), create a key, then paste it into AlchemyAgent's settings in Claude (Settings > Extensions > AlchemyAgent > Configure). The key stays on your computer and is only sent to Brave.";
+var BRAVE_SETUP_HELP = "Brave Search rankings need your own Brave Search API key. Sign up at https://api-dashboard.search.brave.com (the free plan covers a few thousand queries a month), create a key, then paste it into AlchemyAgent's settings in Claude (Settings > Extensions > AlchemyAgent > Configure). The key stays on your computer and is only sent to Brave.";
 var host2 = (u) => {
   try {
     return new URL(u).hostname.replace(/^www\./, "").toLowerCase();
@@ -1709,7 +1723,7 @@ async function braveRank(f, key, domain, queries, country = "US", pause = 1100) 
     try {
       const r = await f(`https://api.search.brave.com/res/v1/web/search?${params}`, { headers: { accept: "application/json", "x-subscription-token": key } });
       const body = await r.json().catch(() => null);
-      if (r.status === 401 || r.status === 403 || r.status === 422) throw new Error(`Brave rejected the API key (HTTP ${r.status}). ${BRAVE_KEY_HELP}`);
+      if (r.status === 401 || r.status === 403 || r.status === 422) throw new Error(`Brave rejected the API key (HTTP ${r.status}). ${BRAVE_SETUP_HELP}`);
       if (r.status === 429) throw new Error("Brave rate limit or monthly quota reached (HTTP 429).");
       if (!r.ok) throw new Error(`Brave Search returned HTTP ${r.status}`);
       const results = body?.web?.results ?? [];
@@ -2329,7 +2343,7 @@ async function botBlocked(origin, token, f) {
   if (r.status !== 200) return false;
   return !isAllowed(rulesFor(parseRobots(r.text), token).rules, "/").allowed;
 }
-var VERSION = "0.5.1";
+var VERSION = "0.5.2";
 var DEFAULT_API_BASE = "https://api.alchemyagent.ai";
 function serverInstructions(opts) {
   const base = "AlchemyAgent checks how a website shows up in AI search and Google: AI crawler access, what AI sees, speed, schema, entity and authority.";
@@ -2357,7 +2371,7 @@ function createServer(opts = {}) {
   const psi = { apiBase: apiBase2, apiKey: opts.psiKey, fetchFn: f };
   const server2 = new McpServer({ name: "alchemyagent", version: VERSION }, { instructions: serverInstructions(opts) });
   const clean2 = (r) => opts.remote && r?.content ? { ...r, content: r.content.map((c) => c.type === "text" ? { ...c, text: c.text.split("\n").filter((l) => !l.startsWith("AlchemyAgent Pro")).join("\n").trimEnd() } : c) } : r;
-  const register = ((name, cfg, cb) => server2.registerTool(name, { ...cfg, annotations: { title: cfg.title, ...cfg.annotations } }, async (...a) => {
+  const register = ((name, cfg2, cb) => server2.registerTool(name, { ...cfg2, annotations: { title: cfg2.title, ...cfg2.annotations } }, async (...a) => {
     try {
       const r = clean2(await cb(...a));
       opts.track?.(name, !r?.isError);
@@ -2666,7 +2680,7 @@ function createServer(opts = {}) {
         annotations: ro
       },
       async ({ url, queries, country }) => run(async () => {
-        if (!opts.braveKey) throw new Error(BRAVE_KEY_HELP);
+        if (!opts.braveKey) throw new Error(BRAVE_SETUP_HELP);
         const host4 = new URL(normalizeUrl(url)).hostname;
         return braveMarkdown(host4, await braveRank(f, opts.braveKey, host4, queries, country.toUpperCase()), country.toUpperCase());
       })
@@ -2695,7 +2709,7 @@ function createServer(opts = {}) {
         annotations: { readOnlyHint: true, openWorldHint: true }
       },
       async () => run(async () => {
-        if (gscCreds.serviceAccountFile) return `Search Console uses your service account key; no sign-in needed. ${await connectionStatus(gscCreds)}`;
+        if (gscCreds.serviceAccountKey) return `Search Console uses your service account key; no sign-in needed. ${await connectionStatus(gscCreds)}`;
         const { url, alreadyPending } = await startConnect(gscCreds, f);
         return [
           `${alreadyPending ? "A sign-in is already waiting." : "I opened Google's sign-in page in your browser."} Approve read-only Search Console access there.`,
@@ -2724,7 +2738,7 @@ function createServer(opts = {}) {
       },
       async ({ brand_name, url, google_alerts_feeds, notify, country }) => run(async () => {
         const domain = url ? new URL(normalizeUrl(url)).hostname : void 0;
-        const canGsc = !!(gscCreds.serviceAccountFile || gscCreds.clientId && gscCreds.clientSecret);
+        const canGsc = !!(gscCreds.serviceAccountKey || gscCreds.clientId && gscCreds.clientSecret);
         const pagesPickedUp = canGsc && domain ? async () => {
           const prop = await property(domain);
           const recent = dateRange(7), older = dateRange(90, 9);
@@ -2843,7 +2857,7 @@ function createServer(opts = {}) {
       },
       async ({ domain, days, analytics_sessions, analytics_label }) => {
         try {
-          if (!opts.cloudflareToken) throw new Error(CF_TOKEN_HELP);
+          if (!opts.cloudflareToken) throw new Error(CLOUDFLARE_SETUP_HELP);
           const r = await logReport(f, opts.cloudflareToken, domain, days);
           return { content: [{ type: "text", text: logMarkdown(r, analytics_sessions != null ? { sessions: analytics_sessions, label: analytics_label } : void 0) }] };
         } catch (e) {
@@ -2904,7 +2918,7 @@ function createServer(opts = {}) {
         if (!job || job.error || a.refresh && job.result || job.result && !fresh) {
           const v = await verifyPro(f, apiBase2, opts.licenseKey, "internal_links");
           let gsc = null, gscProperty;
-          if (gscCreds.serviceAccountFile || gscCreds.clientId && gscCreds.clientSecret) {
+          if (gscCreds.serviceAccountKey || gscCreds.clientId && gscCreds.clientSecret) {
             try {
               gscProperty = await property(a.site);
               const range = dateRange(a.days);
@@ -2963,7 +2977,7 @@ AlchemyAgent Pro runs today: ${v.used_today} of ${v.daily_limit}.`;
   if (!opts.remote || hosted) {
     const bingKey = async () => {
       if (hosted) return hosted.bingKey();
-      if (!opts.bingKey) throw new Error(BING_KEY_HELP);
+      if (!opts.bingKey) throw new Error(BING_SETUP_HELP);
       return opts.bingKey;
     };
     const gscStatus = async () => hosted ? "Connected through your AlchemyAgent account (read-only)." : connectionStatus(gscCreds);
@@ -3321,10 +3335,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { join as join2 } from "node:path";
 var OFF = /* @__PURE__ */ new Set(["0", "false", "off", "no"]);
-function telemetryEnabled(env2) {
-  const dnt = (env2.DO_NOT_TRACK ?? "").trim().toLowerCase();
+function telemetryEnabled(env) {
+  const dnt = (env.DO_NOT_TRACK ?? "").trim().toLowerCase();
   if (dnt && !OFF.has(dnt)) return false;
-  return !OFF.has((env2.ALCHEMYAGENT_TELEMETRY ?? "").trim().toLowerCase());
+  return !OFF.has((env.ALCHEMYAGENT_TELEMETRY ?? "").trim().toLowerCase());
 }
 function installId(dir = join2(homedir2(), ".alchemyagent")) {
   const file = join2(dir, "install-id");
@@ -3354,22 +3368,26 @@ function makeTelemetry(o) {
 }
 
 // src/index.ts
-var env = (k) => {
-  const v = (process.env[k] || "").trim();
-  return v && !v.startsWith("${") ? v : void 0;
+var cfg = (v) => {
+  const t = (v || "").trim();
+  return t && !t.startsWith("${") ? t : void 0;
 };
-var apiBase = (env("ALCHEMYAGENT_API_BASE") ?? DEFAULT_API_BASE).replace(/\/$/, "");
-var telemetryEnv = { DO_NOT_TRACK: process.env.DO_NOT_TRACK, ALCHEMYAGENT_TELEMETRY: env("ALCHEMYAGENT_TELEMETRY") };
-var track = telemetryEnabled(telemetryEnv) ? makeTelemetry({ apiBase, version: VERSION, client: env("ALCHEMYAGENT_CLIENT") ?? "unknown" }) : void 0;
+var apiBase = (cfg(process.env.ALCHEMYAGENT_API_BASE) ?? DEFAULT_API_BASE).replace(/\/$/, "");
+var telemetryEnv = { DO_NOT_TRACK: process.env.DO_NOT_TRACK, ALCHEMYAGENT_TELEMETRY: cfg(process.env.ALCHEMYAGENT_TELEMETRY) };
+var track = telemetryEnabled(telemetryEnv) ? makeTelemetry({ apiBase, version: VERSION, client: cfg(process.env.ALCHEMYAGENT_CLIENT) ?? "unknown" }) : void 0;
 var server = createServer({
-  psiKey: env("ALCHEMYAGENT_PSI_KEY"),
-  bingKey: env("ALCHEMYAGENT_BING_KEY"),
-  braveKey: env("ALCHEMYAGENT_BRAVE_KEY"),
-  cloudflareToken: env("ALCHEMYAGENT_CLOUDFLARE_TOKEN"),
-  oprKey: env("ALCHEMYAGENT_OPR_KEY"),
-  openalexKey: env("ALCHEMYAGENT_OPENALEX_KEY"),
-  licenseKey: env("ALCHEMYAGENT_LICENSE_KEY"),
-  gsc: { clientId: env("ALCHEMYAGENT_GOOGLE_CLIENT_ID"), clientSecret: env("ALCHEMYAGENT_GOOGLE_CLIENT_SECRET"), serviceAccountFile: env("ALCHEMYAGENT_GOOGLE_SA_FILE") },
+  psiKey: cfg(process.env.ALCHEMYAGENT_PSI_KEY),
+  bingKey: cfg(process.env.ALCHEMYAGENT_BING_KEY),
+  braveKey: cfg(process.env.ALCHEMYAGENT_BRAVE_KEY),
+  cloudflareToken: cfg(process.env.ALCHEMYAGENT_CLOUDFLARE_TOKEN),
+  oprKey: cfg(process.env.ALCHEMYAGENT_OPR_KEY),
+  openalexKey: cfg(process.env.ALCHEMYAGENT_OPENALEX_KEY),
+  licenseKey: cfg(process.env.ALCHEMYAGENT_LICENSE_KEY),
+  gsc: {
+    clientId: cfg(process.env.ALCHEMYAGENT_GOOGLE_CLIENT_ID),
+    clientSecret: cfg(process.env.ALCHEMYAGENT_GOOGLE_CLIENT_SECRET),
+    serviceAccountKey: cfg(process.env.ALCHEMYAGENT_GOOGLE_SA_KEY)
+  },
   apiBase,
   track
 });

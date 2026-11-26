@@ -9,7 +9,7 @@ import {
   gsc_exports,
   images_exports,
   links_exports
-} from "./chunks/chunk-AX4KF6ZD.mjs";
+} from "./chunks/chunk-M5TVJG73.mjs";
 import "./chunks/chunk-UPBUYWNZ.mjs";
 export {
   bing_exports as bing,
