@@ -16,7 +16,7 @@ The plugin connects Claude Code to AlchemyAgent's hosted connector at `https://m
 
 **Workflows (MCP prompts).** Full AI search audit, AI crawler fix plan, brand visibility report and competitor AI-readiness comparison.
 
-**Skills.** `ai-search-audit`, `llms-txt-writer`, `robots-ai-policy`.
+**Skills.** `ai-search-audit`, `ai-seo-foundation-audit` (59-check audit to run before AI SEO content, then every 6 months), `ai-search-tam` (AI Search market size from Search Console and keyword volumes), `llms-txt-writer`, `robots-ai-policy`.
 
 ## Your own data
 

@@ -1,7 +1,7 @@
 {
   "name": "alchemyagent",
-  "version": "0.6.0",
-  "description": "AI search toolkit for Claude Code, through AlchemyAgent's hosted connector: AI crawler access, what AI sees on a page, llms.txt and agent readiness, schema, speed and Core Web Vitals, security headers, Wikidata, Wikipedia and authority, plus a Search Console query classifier. Skills for AI search audits, llms.txt and robots.txt AI policy. Read-only, no keys or local server.",
+  "version": "0.7.0",
+  "description": "AI search toolkit for Claude Code, through AlchemyAgent's hosted connector: AI crawler access, what AI sees on a page, llms.txt and agent readiness, schema, speed and Core Web Vitals, security headers, Wikidata, Wikipedia and authority, plus a Search Console query classifier. Skills for AI search audits, a 59-check AI SEO foundation audit, AI Search TAM sizing from Search Console, llms.txt and robots.txt AI policy. Read-only, no keys or local server.",
   "author": {
     "name": "AlchemyLeads",
     "email": "support@alchemyagent.ai",

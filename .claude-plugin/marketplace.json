@@ -12,7 +12,7 @@
       "name": "alchemyagent",
       "source": "./",
       "description": "AI search toolkit: 12 read-only tools through AlchemyAgent's hosted connector, 4 workflows and 3 skills for AI search visibility.",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "category": "marketing"
     }
   ]
